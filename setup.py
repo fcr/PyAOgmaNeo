@@ -60,6 +60,7 @@ class CMakeBuild(build_ext):
 
         cmake_args = [ '-DCMAKE_LIBRARY_OUTPUT_DIRECTORY=' + extdir,
                       '-DPYBIND11_FINDPYTHON=ON',
+                      '-DPython_EXECUTABLE=' + sys.executable,
                       '-DUSE_SYSTEM_AOGMANEO=' + ('On' if use_system_aogmaneo else 'Off') ]
 
         cfg = 'Debug' if self.debug else 'Release'
@@ -105,6 +106,7 @@ setup(
         "Topic :: Scientific/Engineering :: Artificial Intelligence",
         "Topic :: Software Development :: Libraries :: Python Modules"
     ],
+    install_requires=[ "numpy" ],
     ext_modules=[ CMakeExtension("pyaogmaneo") ],
     cmdclass={
         'build_ext': CMakeBuild,

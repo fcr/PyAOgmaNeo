@@ -26,6 +26,35 @@ endif()
 
 message(STATUS "Build type: ${CMAKE_BUILD_TYPE}")
 
+# Apple Clang has no bundled OpenMP; point FindOpenMP at Homebrew's keg-only libomp.
+# Must happen before AOgmaNeo is fetched, since it also calls find_package(OpenMP).
+if(APPLE AND NOT OpenMP_CXX_FLAGS)
+    find_program(BREW_EXECUTABLE brew)
+    if(BREW_EXECUTABLE)
+        execute_process(COMMAND ${BREW_EXECUTABLE} --prefix libomp
+            OUTPUT_VARIABLE LIBOMP_PREFIX OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+    endif()
+    if(NOT LIBOMP_PREFIX OR NOT EXISTS "${LIBOMP_PREFIX}/include/omp.h")
+        foreach(candidate /opt/homebrew/opt/libomp /usr/local/opt/libomp)
+            if(EXISTS "${candidate}/include/omp.h")
+                set(LIBOMP_PREFIX ${candidate})
+                break()
+            endif()
+        endforeach()
+    endif()
+
+    if(LIBOMP_PREFIX AND EXISTS "${LIBOMP_PREFIX}/include/omp.h")
+        message(STATUS "Using libomp from ${LIBOMP_PREFIX}")
+        foreach(lang C CXX)
+            set(OpenMP_${lang}_FLAGS "-Xpreprocessor -fopenmp -I${LIBOMP_PREFIX}/include" CACHE STRING "" FORCE)
+            set(OpenMP_${lang}_LIB_NAMES "omp" CACHE STRING "" FORCE)
+        endforeach()
+        set(OpenMP_omp_LIBRARY "${LIBOMP_PREFIX}/lib/libomp.dylib" CACHE FILEPATH "" FORCE)
+    else()
+        message(WARNING "libomp not found; install it with: brew install libomp")
+    endif()
+endif()
+
 if(USE_SYSTEM_AOGMANEO)
     message(STATUS "Using system installation of AOgmaNeo")
 
@@ -36,7 +65,7 @@ else()
     FetchContent_Declare(
         AOgmaNeo
         GIT_REPOSITORY https://github.com/ogmacorp/AOgmaNeo.git
-        GIT_TAG 906c958201b76b0cc34165bd2d0d6b1c6ed98d81
+        GIT_TAG 645a54ace656b0ac2476a56a0dac19faacbd87ab
     )
 
     FetchContent_MakeAvailable(AOgmaNeo)
@@ -74,7 +103,7 @@ pybind11_add_module(pyaogmaneo ${PYAOGMANEO_SRC})
 
 if(USE_SYSTEM_AOGMANEO)
     message(STATUS ${AOGMANEO_LIBRARIES})
-    target_link_libraries(pyaogmaneo PUBLIC ${AOGMANEO_LIBRARIES} ${OpenMP_CXX_FLAGS})
+    target_link_libraries(pyaogmaneo PUBLIC ${AOGMANEO_LIBRARIES} OpenMP::OpenMP_CXX)
 else()
-    target_link_libraries(pyaogmaneo PUBLIC AOgmaNeo ${OpenMP_CXX_FLAGS})
+    target_link_libraries(pyaogmaneo PUBLIC AOgmaNeo OpenMP::OpenMP_CXX)
 endif()
